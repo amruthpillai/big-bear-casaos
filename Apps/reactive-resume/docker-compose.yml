@@ -1,136 +1,57 @@
-# Configuration for reactive resume setup
-
-# Name of the big-bear-reactive-resume application
 name: big-bear-reactive-resume
-# Service definitions for the big-bear-reactive-resume application
+
 services:
-  # Main application
   app:
     container_name: big-bear-reactive-resume
-    image: amruthpillai/reactive-resume:v5.1.9
+    image: amruthpillai/reactive-resume:v5.2.2
     restart: unless-stopped
     ports:
       - 3000:3000
     depends_on:
-      - postgres
-      - minio
-      - redis
-      - chrome
+      postgres:
+        condition: service_healthy
     networks:
       - reactive-resume-network
+    volumes:
+      - /DATA/AppData/$AppID/data:/app/data
     environment:
-      # -- Environment Variables --
       PORT: "3000"
       NODE_ENV: "production"
-      # -- URLs --
-      PUBLIC_URL: "http://[CASAOS_IP]:3000"
-      STORAGE_URL: "http://[CASAOS_IP]:9000/default"
-      # -- Printer (Chrome) --
-      CHROME_TOKEN: "chrome_token"
-      CHROME_URL: "ws://chrome:3000"
-      # -- Database (Postgres) --
+      APP_URL: "http://[CASAOS_IP]:3000"
       DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/postgres"
-      # -- Auth --
-      ACCESS_TOKEN_SECRET: "access_token_secret"
-      REFRESH_TOKEN_SECRET: "refresh_token_secret"
-      # -- Emails --
-      MAIL_FROM: "noreply@localhost"
-      # SMTP_URL: smtp://user:pass@smtp:587 # Optional
-
-      # -- Storage (Minio) --
-      STORAGE_ENDPOINT: "[CASAOS_IP]"
-      STORAGE_PORT: "9000"
-      STORAGE_REGION: "us-east-1" # Optional
-      STORAGE_BUCKET: "default"
-      STORAGE_ACCESS_KEY: "minioadmin"
-      STORAGE_SECRET_KEY: "minioadmin"
-      STORAGE_USE_SSL: "false"
-      # -- Cache (Redis) --
-      REDIS_URL: "redis://default:password@redis:6379"
-      # -- Sentry --
-      # VITE_SENTRY_DSN: https://id.sentry.io # Optional
+      AUTH_SECRET: "change-me-with-openssl-rand-hex-32"
+      LOCAL_STORAGE_PATH: "/app/data"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     x-casaos:
       envs:
-        - container: PORT
+        - container: APP_URL
           description:
-            en_us: 'Container Variable: PORT'
-        - container: NODE_ENV
-          description:
-            en_us: 'Container Variable: NODE_ENV'
-        - container: PUBLIC_URL
-          description:
-            en_us: 'Container Variable: PUBLIC_URL'
-        - container: STORAGE_URL
-          description:
-            en_us: 'Container Variable: STORAGE_URL'
-        - container: CHROME_TOKEN
-          description:
-            en_us: 'Container Variable: CHROME_TOKEN'
-        - container: CHROME_URL
-          description:
-            en_us: 'Container Variable: CHROME_URL'
+            en_us: Public URL for Reactive Resume. Change [CASAOS_IP] to your CasaOS IP or reverse-proxy URL.
         - container: DATABASE_URL
           description:
-            en_us: 'Container Variable: DATABASE_URL'
-        - container: ACCESS_TOKEN_SECRET
+            en_us: PostgreSQL connection URL.
+        - container: AUTH_SECRET
           description:
-            en_us: 'Container Variable: ACCESS_TOKEN_SECRET'
-        - container: REFRESH_TOKEN_SECRET
+            en_us: Authentication secret. Generate with openssl rand -hex 32.
+        - container: LOCAL_STORAGE_PATH
           description:
-            en_us: 'Container Variable: REFRESH_TOKEN_SECRET'
-        - container: MAIL_FROM
+            en_us: Container path for local uploads.
+      volumes:
+        - container: /app/data
           description:
-            en_us: 'Container Variable: MAIL_FROM'
-        - container: STORAGE_ENDPOINT
-          description:
-            en_us: 'Container Variable: STORAGE_ENDPOINT'
-        - container: STORAGE_PORT
-          description:
-            en_us: 'Container Variable: STORAGE_PORT'
-        - container: STORAGE_REGION
-          description:
-            en_us: 'Container Variable: STORAGE_REGION'
-        - container: STORAGE_BUCKET
-          description:
-            en_us: 'Container Variable: STORAGE_BUCKET'
-        - container: STORAGE_ACCESS_KEY
-          description:
-            en_us: 'Container Variable: STORAGE_ACCESS_KEY'
-        - container: STORAGE_SECRET_KEY
-          description:
-            en_us: 'Container Variable: STORAGE_SECRET_KEY'
-        - container: STORAGE_USE_SSL
-          description:
-            en_us: 'Container Variable: STORAGE_USE_SSL'
-        - container: REDIS_URL
-          description:
-            en_us: 'Container Variable: REDIS_URL'
+            en_us: Persistent local upload storage.
       ports:
         - container: "3000"
           description:
-            en_us: 'Container Port: 3000'
-  # -- Crowdin (Optional) --
-  # CROWDIN_PROJECT_ID:
-  # CROWDIN_PERSONAL_TOKEN:
+            en_us: Reactive Resume WebUI.
 
-  # -- Email (Optional) --
-  # DISABLE_EMAIL_AUTH: true
-  # VITE_DISABLE_SIGNUPS: true
-
-  # -- GitHub (Optional) --
-  # GITHUB_CLIENT_ID: "github_client_id"
-  # GITHUB_CLIENT_SECRET: "github_client_secret"
-  # GITHUB_CALLBACK_URL: "http://[CASAOS_IP]:3000/api/auth/github/callback"
-
-  # -- Google (Optional) --
-  # GOOGLE_CLIENT_ID: "google_client_id"
-  # GOOGLE_CLIENT_SECRET: "google_client_secret"
-  # GOOGLE_CALLBACK_URL: "http://[CASAOS_IP]:3000/api/auth/google/callback"
-
-  # Database (Postgres)
   postgres:
     container_name: big-bear-reactive-resume-db
-    image: postgres:15-alpine
+    image: postgres:15.18-alpine
     restart: unless-stopped
     volumes:
       - /DATA/AppData/$AppID/pg/data:/var/lib/postgresql/data
@@ -142,120 +63,48 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
     networks:
       - reactive-resume-network
     x-casaos:
       envs:
         - container: POSTGRES_DB
           description:
-            en_us: 'Container Variable: POSTGRES_DB'
+            en_us: PostgreSQL database name.
         - container: POSTGRES_USER
           description:
-            en_us: 'Container Variable: POSTGRES_USER'
+            en_us: PostgreSQL user.
         - container: POSTGRES_PASSWORD
           description:
-            en_us: 'Container Variable: POSTGRES_PASSWORD'
+            en_us: PostgreSQL password.
       volumes:
         - container: /var/lib/postgresql/data
           description:
-            en_us: 'Container Path: /var/lib/postgresql/data'
-  # Storage (for image uploads)
-  minio:
-    container_name: big-bear-reactive-resume-minio
-    image: minio/minio:RELEASE.2024-09-13T20-26-02Z-cpuv1
-    command: ["server", "/data"]
-    restart: unless-stopped
-    ports:
-      - 9000:9000
-    volumes:
-      - /DATA/AppData/$AppID/minio/data:/data
-    environment:
-      MINIO_ROOT_USER: "minioadmin"
-      MINIO_ROOT_PASSWORD: "minioadmin"
-    networks:
-      - reactive-resume-network
-    x-casaos:
-      envs:
-        - container: MINIO_ROOT_USER
-          description:
-            en_us: 'Container Variable: MINIO_ROOT_USER'
-        - container: MINIO_ROOT_PASSWORD
-          description:
-            en_us: 'Container Variable: MINIO_ROOT_PASSWORD'
-      volumes:
-        - container: /data
-          description:
-            en_us: 'Container Path: /data'
-      ports:
-        - container: "9000"
-          description:
-            en_us: 'Container Port: 9000'
-  # Chrome Browser (for printing and previews)
-  chrome:
-    container_name: big-bear-reactive-resume-chrome
-    image: browserless/chrome:1.61.1-puppeteer-21.4.1
-    restart: unless-stopped
-    environment:
-      TOKEN: "chrome_token"
-      EXIT_ON_HEALTH_FAILURE: "true"
-      PRE_REQUEST_HEALTH_CHECK: "true"
-    networks:
-      - reactive-resume-network
-    x-casaos:
-      envs:
-        - container: TOKEN
-          description:
-            en_us: 'Container Variable: TOKEN'
-        - container: EXIT_ON_HEALTH_FAILURE
-          description:
-            en_us: 'Container Variable: EXIT_ON_HEALTH_FAILURE'
-        - container: PRE_REQUEST_HEALTH_CHECK
-          description:
-            en_us: 'Container Variable: PRE_REQUEST_HEALTH_CHECK'
-  # Redis (for cache & server session management)
-  redis:
-    container_name: big-bear-reactive-resume-redis
-    image: redis:8.2.2-alpine@sha256:1c78f5e7512cc8b22b0edc95c20e7abd9e1fd832e5dfd5c3c6b59ce82fb238d0
-    restart: unless-stopped
-    command: ["redis-server", "--requirepass", "password"]
-    networks:
-      - reactive-resume-network
-# Networks used by the application
+            en_us: PostgreSQL data directory.
+
 networks:
-  # Define the network for AdGuard Home
   reactive-resume-network:
     driver: bridge
+
 x-casaos:
-  # Supported CPU architectures for this application
   architectures:
     - amd64
     - arm64
-  # Main service for this application
   main: app
-  # Detailed description for the application
   description:
-    en_us: A free and open-source resume builder that simplifies the process of creating, updating, and sharing your resume.
-  # Brief tagline for the application
+    en_us: A free and open-source resume builder that simplifies creating, updating, and sharing your resume.
   tagline:
     en_us: A free and open-source resume builder
-  # Developer's information
   developer: AmruthPillai
-  # Author of this particular configuration
   author: BigBearTechWorld
-  # Icon URL for the application
   icon: https://cdn.jsdelivr.net/gh/bigbeartechworld/big-bear-universal-apps/apps/reactive-resume/logo.png
-  # Thumbnail image for the application (if any)
   thumbnail: ""
-  # Installation tips
   tips:
     before_install:
       en_us: |
-        Change [CASAOS_IP] to your CasaOS IP address. In the environment variables.
-  # Title for the application
+        Change [CASAOS_IP] to your CasaOS IP address or public reverse-proxy URL.
+        Change AUTH_SECRET to a value generated with: openssl rand -hex 32
   title:
     en_us: Reactive Resume
-  # Category under which the application falls
   category: BigBearCasaOS
-  # Default port mapping for the application
   port_map: "3000"
